@@ -353,6 +353,16 @@
 (define $bv_mk_intblast_step_bvite ((n Int :implicit) (c (BitVec 1)) (x (BitVec n)) (y (BitVec n)))
   (ite (= ($bv_mk_intblast_step_term c) 1) ($bv_mk_intblast_step_term x) ($bv_mk_intblast_step_term y)))
 
+;;; bvcomp
+
+; define: $bv_mk_intblast_step_bvcomp
+; args:
+; - x (BitVec n): The first argument.
+; - y (BitVec n): The second argument.
+; return: the int-blasted term for (bvcomp x y).
+(define $bv_mk_intblast_step_bvcomp ((n Int :implicit) (x (BitVec n)) (y (BitVec n)))
+  (ite (= ($bv_mk_intblast_step_term x) ($bv_mk_intblast_step_term y)) 1 0))
+
 ;;; sign extend
 
 ; define: $bv_mk_intblast_step_sign_extend
@@ -548,6 +558,7 @@
   (($bv_mk_intblast_step_term (bvlshr a1 a2))     ($bv_mk_intblast_step_lshr a1 a2))
   (($bv_mk_intblast_step_term (bvashr a1 a2))     ($bv_mk_intblast_step_ashr a1 a2))
   (($bv_mk_intblast_step_term (bvite ac a1 a4))   ($bv_mk_intblast_step_bvite ac a1 a4))
+  (($bv_mk_intblast_step_term (bvcomp a1 a4))     ($bv_mk_intblast_step_bvcomp a1 a4))
   (($bv_mk_intblast_step_term (sign_extend u a1)) ($bv_mk_intblast_step_sign_extend u a1))
   (($bv_mk_intblast_step_term (bvadd a1 a2))      ($bv_mk_intblast_step_add a2 ($bv_mk_intblast_step_term a1)))
   (($bv_mk_intblast_step_term (bvmul a1 a2))      ($bv_mk_intblast_step_mul a2 ($bv_mk_intblast_step_term a1)))
