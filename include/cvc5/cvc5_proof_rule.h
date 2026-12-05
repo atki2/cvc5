@@ -1473,7 +1473,7 @@ enum ENUM(ProofRule)
    * translated by congruence instead.
    * This rule is used for bitwise operators only with the options
    * ``--solve-bv-as-int=sum`` and ``--bvand-integer-granularity=1``, and for
-   * shift operators only with the option ``--bv-to-int-use-pow2``.
+   * shift operators only without the option ``--bv-to-int-use-pow2``.
    * \endverbatim
    */
   EVALUE(BV_INTBLAST_STEP),

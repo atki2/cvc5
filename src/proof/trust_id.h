@@ -233,9 +233,9 @@ enum class TrustId : uint32_t
   INT_BLASTER_BITWISE_NOT_SUM_MODE_GRANULARITY_ONE,
   /**
    * An unproven step from the int-blaster for a shift operator (bvshl, bvlshr
-   * or bvashr), which is the case unless we are using --bv-to-int-use-pow2.
+   * or bvashr), which is the case if we are using --bv-to-int-use-pow2.
    */
-  INT_BLASTER_SHIFT_WITHOUT_USE_POW2,
+  INT_BLASTER_SHIFT_WITH_USE_POW2,
   /**
    * A step in the external Alethe calculus, used as an intermediate step by
    * the Alethe proof post-processor. The arguments of the trust step are

@@ -166,13 +166,13 @@ void IntBlaster::addAtomStep(Node atom, Node t, TConvProofGenerator& tpg)
                                << ": " << atom << " = " << t << std::endl;
     tpg.addRewriteStep(atom, t, nullptr, true, tid);
   }
-  else if (!options().smt.bvToIntUsePow2
+  else if (options().smt.bvToIntUsePow2
            && expr::hasSubtermKinds({Kind::BITVECTOR_SHL,
                                      Kind::BITVECTOR_LSHR,
                                      Kind::BITVECTOR_ASHR},
                                     atom))
   {
-    TrustId tid = TrustId::INT_BLASTER_SHIFT_WITHOUT_USE_POW2;
+    TrustId tid = TrustId::INT_BLASTER_SHIFT_WITH_USE_POW2;
     Trace("int-blaster-proof") << "- atom, proven by trusted step " << tid
                                << ": " << atom << " = " << t << std::endl;
     tpg.addRewriteStep(atom, t, nullptr, true, tid);

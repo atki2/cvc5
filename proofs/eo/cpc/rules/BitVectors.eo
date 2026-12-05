@@ -315,7 +315,7 @@
 ;   Boolean structure above atoms is int-blasted by congruence.
 ;   This rule is used for bitwise operators only with the options
 ;   --solve-bv-as-int=sum and --bvand-integer-granularity=1, and for shift
-;   operators only with the option --bv-to-int-use-pow2.
+;   operators only without the option --bv-to-int-use-pow2.
 ;   The current implementation only covers some of the operators that may
 ;   appear in ProofRule::BV_INTBLAST_STEP.
 (declare-rule bv_intblast_step ((a Bool) (b Bool))

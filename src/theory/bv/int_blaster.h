@@ -401,7 +401,7 @@ class IntBlaster : protected EnvObj, public ProofGenerator
    * which is a step of ProofRule::BV_INTBLAST_STEP, or a trusted step for:
    * (1) bitwise operators, unless we are using the sum mode with granularity
    * one.
-   * (2) shift operators, unless we are using the pow2 operator.
+   * (2) shift operators, if we are using the pow2 operator.
    */
   void addAtomStep(Node atom, Node t, TConvProofGenerator& tpg);
 
