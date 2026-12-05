@@ -4,6 +4,7 @@
 (include "../programs/Bitblasting.eo")
 (include "../programs/Nary.eo")
 (include "../programs/IntBlasting.eo")
+(include "../programs/BvToBool.eo")
 
 ;;;;; ProofRewriteRule::BV_REPEAT_ELIM
 ; rule: bv-repeat-elim
@@ -350,4 +351,20 @@
   :args ((forall xs (and (>= k 0) (not (>= k b)))))
   :requires ((($bv_intblast_range_bound k) b))
   :conclusion (forall xs (and (>= k 0) (not (>= k b))))
+)
+
+;;;;; ProofRule::BV_TO_BOOL
+
+; rule: bv_to_bool
+; implements: ProofRule::BV_TO_BOOL.
+; args:
+; - eq Bool: The equality to prove.
+; requires: >
+;   We require that $bv_to_bool_lift applied to the left hand side returns the
+;   right hand side.
+; conclusion: The given equality.
+(declare-rule bv_to_bool ((a Bool) (b Bool))
+  :args ((= a b))
+  :requires ((($bv_to_bool_lift a) b))
+  :conclusion (= a b)
 )

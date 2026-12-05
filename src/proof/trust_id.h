@@ -55,8 +55,6 @@ enum class TrustId : uint32_t
   /** BvGauss */
   PREPROCESS_BV_GUASS,
   PREPROCESS_BV_GUASS_LEMMA,
-  /** BvToBool preprocessing pass */
-  PREPROCESS_BV_TO_BOOL,
   /** BoolToBv preprocessing pass */
   PREPROCESS_BOOL_TO_BV,
   /** Ackermann preprocessing pass */

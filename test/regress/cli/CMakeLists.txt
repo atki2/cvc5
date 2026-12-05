@@ -382,6 +382,7 @@ set(regress_0_tests
   regress0/bv/bv_to_int_9071_bv4.smt2
   regress0/bv/bv_to_int_9071_th_sym.smt2
   regress0/bv/bv_to_int_bool_arg.smt2
+  regress0/bv/bv_to_int_bv_to_bool.smt2
   regress0/bv/bv_to_int_bvcomp.smt2
   regress0/bv/bv_to_int_bvite.smt2
   regress0/bv/bv_to_int_bvuf_to_intuf.smt2

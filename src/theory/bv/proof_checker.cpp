@@ -34,6 +34,7 @@ void BVProofRuleChecker::registerTo(ProofChecker* pc)
   pc->registerChecker(ProofRule::BV_INTBLAST_STEP, this);
   pc->registerChecker(ProofRule::BV_INTBLAST_RANGE, this);
   pc->registerChecker(ProofRule::BV_INTBLAST_RANGE_QUANT, this);
+  pc->registerChecker(ProofRule::BV_TO_BOOL, this);
 }
 
 Node BVProofRuleChecker::checkInternal(ProofRule id,
@@ -133,7 +134,7 @@ Node BVProofRuleChecker::checkInternal(ProofRule id,
     }
     return ret;
   }
-  else if (id == ProofRule::BV_INTBLAST_STEP)
+  else if (id == ProofRule::BV_INTBLAST_STEP || id == ProofRule::BV_TO_BOOL)
   {
     Assert(children.empty());
     Assert(args.size() == 1);
