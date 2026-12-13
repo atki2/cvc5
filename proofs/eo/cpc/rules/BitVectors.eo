@@ -325,34 +325,6 @@
   :conclusion (= a b)
 )
 
-;;;;; ProofRule::BV_INTBLAST_RANGE
-
-; rule: bv_intblast_range
-; implements: ProofRule::BV_INTBLAST_RANGE.
-; args:
-; - F Bool: The range constraint to prove, on an application of an int-blasted function.
-; requires: We require that $bv_intblast_range_bound applied to k returns b.
-; conclusion: The given range constraint.
-(declare-rule bv_intblast_range ((k Int) (b Int))
-  :args ((and (>= k 0) (not (>= k b))))
-  :requires ((($bv_intblast_range_bound k) b))
-  :conclusion (and (>= k 0) (not (>= k b)))
-)
-
-;;;;; ProofRule::BV_INTBLAST_RANGE_QUANT
-
-; rule: bv_intblast_range_quant
-; implements: ProofRule::BV_INTBLAST_RANGE_QUANT.
-; args:
-; - F Bool: The quantified range constraint to prove.
-; requires: We require that $bv_intblast_range_bound applied to k returns b.
-; conclusion: The given quantified range constraint.
-(declare-rule bv_intblast_range_quant ((xs @List) (k Int) (b Int))
-  :args ((forall xs (and (>= k 0) (not (>= k b)))))
-  :requires ((($bv_intblast_range_bound k) b))
-  :conclusion (forall xs (and (>= k 0) (not (>= k b))))
-)
-
 ;;;;; ProofRule::BV_TO_BOOL
 
 ; rule: bv_to_bool

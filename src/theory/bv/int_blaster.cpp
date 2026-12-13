@@ -100,10 +100,9 @@ std::shared_ptr<ProofNode> IntBlaster::getProofFor(Node fact)
       break;
     }
     case FactKind::FUNCTION_RANGE:
-      cdp.addStep(fact, ProofRule::BV_INTBLAST_RANGE, {}, {fact});
-      break;
     case FactKind::QUANTIFIED_RANGE:
-      cdp.addStep(fact, ProofRule::BV_INTBLAST_RANGE_QUANT, {}, {fact});
+      // not justified by a proof rule
+      cdp.addTrustedStep(fact, TrustId::INT_BLASTER_UF, {}, {});
       break;
     case FactKind::BITWISE_CONSTRAINT:
       // not justified by a proof rule
@@ -173,6 +172,13 @@ void IntBlaster::addAtomStep(Node atom, Node t, TConvProofGenerator& tpg)
                                     atom))
   {
     TrustId tid = TrustId::INT_BLASTER_SHIFT_WITH_USE_POW2;
+    Trace("int-blaster-proof") << "- atom, proven by trusted step " << tid
+                               << ": " << atom << " = " << t << std::endl;
+    tpg.addRewriteStep(atom, t, nullptr, true, tid);
+  }
+  else if (expr::hasSubtermKind(Kind::APPLY_UF, atom))
+  {
+    TrustId tid = TrustId::INT_BLASTER_UF;
     Trace("int-blaster-proof") << "- atom, proven by trusted step " << tid
                                << ": " << atom << " = " << t << std::endl;
     tpg.addRewriteStep(atom, t, nullptr, true, tid);

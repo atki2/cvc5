@@ -243,6 +243,12 @@ enum class TrustId : uint32_t
    */
   INT_BLASTER_SHIFT_WITH_USE_POW2,
   /**
+   * An unproven step from the int-blaster for an atom with an uninterpreted
+   * function, or for the range constraint of an application of the integer
+   * function that the int-blaster introduces for an uninterpreted function.
+   */
+  INT_BLASTER_UF,
+  /**
    * A step in the external Alethe calculus, used as an intermediate step by
    * the Alethe proof post-processor. The arguments of the trust step are
    * :math:`(Q, id, Q', A_1, \dots, A_m)`, where :math:`Q` is the conclusion,

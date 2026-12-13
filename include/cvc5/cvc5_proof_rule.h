@@ -1476,38 +1476,10 @@ enum ENUM(ProofRule)
    * This rule is used for bitwise operators only with the options
    * ``--solve-bv-as-int=sum`` and ``--bvand-integer-granularity=1``, and for
    * shift operators only without the option ``--bv-to-int-use-pow2``.
+   * It is not used for atoms with uninterpreted functions.
    * \endverbatim
    */
   EVALUE(BV_INTBLAST_STEP),
-  /**
-   * \verbatim embed:rst:leading-asterisk
-   * **Bit-vectors -- Int-blasting range constraint**
-   *
-   * .. math::
-   *
-   *   \inferrule{-\mid F}{F}
-   *
-   * where :math:`F` is :math:`0 \leq k < 2^n`, :math:`k` is an application
-   * of the integer function that the int-blasting preprocessing pass
-   * introduces for a function :math:`f`, and :math:`n` is the width of the
-   * return type of :math:`f`.
-   * \endverbatim
-   */
-  EVALUE(BV_INTBLAST_RANGE),
-  /**
-   * \verbatim embed:rst:leading-asterisk
-   * **Bit-vectors -- Int-blasting quantified range constraint**
-   *
-   * .. math::
-   *
-   *   \inferrule{-\mid F}{F}
-   *
-   * where :math:`F` is :math:`\forall x_1 \dots x_m.\; 0 \leq k < 2^n`, and
-   * :math:`k`, :math:`f` and :math:`n` are as in
-   * :cpp:enumerator:`BV_INTBLAST_RANGE <cvc5::ProofRule::BV_INTBLAST_RANGE>`.
-   * \endverbatim
-   */
-  EVALUE(BV_INTBLAST_RANGE_QUANT),
   /**
    * \verbatim embed:rst:leading-asterisk
    * **Bit-vectors -- Lifting bit-vectors of size 1 to Booleans**

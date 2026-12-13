@@ -158,10 +158,10 @@ class IntBlaster : protected EnvObj, public ProofGenerator
    * method trustedIntBlast, proven by the steps of addTranslationSteps.
    * (2) The range constraint of a bit-vector variable or of a function
    * application, added in addRangeConstraint, proven by
-   * ProofRule::UBV_TO_INT_RANGE for a bit-vector variable and by
-   * ProofRule::BV_INTBLAST_RANGE for a function application.
+   * ProofRule::UBV_TO_INT_RANGE for a bit-vector variable and by a trusted
+   * step with identifier TrustId::INT_BLASTER_UF for a function application.
    * (3) A quantified range constraint added in addQuantifiedRangeConstraint,
-   * proven by ProofRule::BV_INTBLAST_RANGE_QUANT.
+   * proven by a trusted step with identifier TrustId::INT_BLASTER_UF.
    * (4) A constraint on an integer-and of the bitwise mode, which is either a
    * range constraint or a bitwise constraint added in addBitwiseConstraint.
    * It is a trusted step with identifier

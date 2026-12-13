@@ -424,32 +424,6 @@
 (define $bv_mk_intblast_step_bound_var ((n Int :implicit) (a (BitVec n)))
   (eo::var (eo::concat (eo::nameof a) "_int") Int))
 
-;;; range
-
-; program: $bv_intblast_return_type
-; args:
-; - T Type: The type of a function.
-; return: the return type of the function.
-(program $bv_intblast_return_type ((T Type) (U Type))
-  :signature (Type) Type
-  (
-  (($bv_intblast_return_type (-> T U)) ($bv_intblast_return_type U))
-  (($bv_intblast_return_type T)        T)
-  )
-)
-
-; program: $bv_intblast_range_bound
-; args:
-; - k S: The term of a range constraint, which is an application of an int-blasted function.
-; return: two raised to the bit-width of the bitvector that k stands for.
-(program $bv_intblast_range_bound ((T Type) (S Type) (U Type) (f U) (g (-> T S)) (a T))
-  :signature (S) Int
-  (
-  (($bv_intblast_range_bound (@bv_to_int_uf f))        ($arith_eval_int_pow_2 ($bv_bitwidth ($bv_intblast_return_type (eo::typeof f)))))
-  (($bv_intblast_range_bound (g a))                    ($bv_intblast_range_bound g))
-  )
-)
-
 ;;; terms that are not bitvectors
 
 ; define: $bv_mk_intblast_step_arg
@@ -464,30 +438,6 @@
         ($bv_mk_intblast_step_term t)
         ($bv_mk_intblast_step_non_bv t)))))
 
-; program: $bv_mk_intblast_step_symbol_rec
-; args:
-; - x S: A term with no arguments.
-; - T Type: The type of x.
-; return: (@bv_to_int_uf x) if x is a function over bitvectors, x otherwise.
-(program $bv_mk_intblast_step_symbol_rec ((S Type) (T Type) (U Type) (x S))
-  :signature (S Type) S
-  (
-  (($bv_mk_intblast_step_symbol_rec x (-> T U)) (eo::ite (eo::eq ($bv_to_int_uf_type (-> T U)) (-> T U))
-                                                  x
-                                                  (@bv_to_int_uf x)))
-  (($bv_mk_intblast_step_symbol_rec x T)        x)
-  )
-)
-
-; define: $bv_mk_intblast_step_symbol
-; args:
-; - x S: A term with no arguments.
-; return: (@bv_to_int_uf x) if x is a function over bitvectors, x otherwise.
-; note: The type of an operator that is not applied may not evaluate, in which case it is unchanged.
-(define $bv_mk_intblast_step_symbol ((S Type :implicit) (x S))
-  (eo::define ((T (eo::typeof x)))
-    (eo::ite (eo::is_ok T) ($bv_mk_intblast_step_symbol_rec x T) x)))
-
 ; program: $bv_mk_intblast_step_non_bv
 ; args:
 ; - t S: The term to int-blast, which is not a bitvector, e.g. an integer or an atom over integers.
@@ -495,13 +445,15 @@
 ; note: >
 ;   The pattern (f t) matches any application, e.g. it matches (+ t1 t2) for f
 ;   being (+ t1) and t being t2.
+;   Functions over bitvectors are not supported, since atoms with them are
+;   int-blasted by a trusted step.
 (program $bv_mk_intblast_step_non_bv ((T Type) (S Type) (n Int) (a (BitVec n)) (f (-> T S)) (t T) (x S))
   :signature (S) S
   (
   (($bv_mk_intblast_step_non_bv (ubv_to_int a)) ($bv_mk_intblast_step_term a))
   (($bv_mk_intblast_step_non_bv (@purify t))    (@purify t))    ; a variable introduced by int-blasting
   (($bv_mk_intblast_step_non_bv (f t))          (_ ($bv_mk_intblast_step_non_bv f) ($bv_mk_intblast_step_arg t)))
-  (($bv_mk_intblast_step_non_bv x)              ($bv_mk_intblast_step_symbol x))    ; otherwise a variable, a constant or an operator
+  (($bv_mk_intblast_step_non_bv x)              x)    ; otherwise a variable, a constant or an operator
   )
 )
 
