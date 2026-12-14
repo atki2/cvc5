@@ -193,6 +193,20 @@
   )
 )
 
+; program: $bv_intblast_or
+; args:
+; - x Int: The first argument.
+; - y Int: The second argument.
+; - sz Int: The bit-width of x and y.
+; return: the int-blasted term for the bitwise or of x and y.
+(program $bv_intblast_or ((x Int) (y Int) (sz Int))
+  :signature (Int Int Int) Int
+  (
+  (($bv_intblast_or x y sz) (eo::define ((w ($arith_eval_int_pow_2 sz)))
+                              (mod_total (- (mod_total (+ x y) w) ($bv_intblast_and x y sz)) w)))
+  )
+)
+
 ; program: $bv_intblast_apply_binary
 ; args:
 ; - bf (-> (BitVec n) (BitVec n) (BitVec n)): The bitvector function.
@@ -203,9 +217,8 @@
 (program $bv_intblast_apply_binary ((n Int) (x Int) (y Int) (sz Int))
   :signature ((-> (BitVec n) (BitVec n) (BitVec n)) Int Int Int) Int
   (
-  (($bv_intblast_apply_binary bvor x y sz)  (eo::define ((w ($arith_eval_int_pow_2 sz)))
-                                              (mod_total (- (mod_total (+ x y) w) ($bv_intblast_and x y sz)) w)))
-  (($bv_intblast_apply_binary bvxor x y sz) (mod_total (- ($bv_intblast_apply_binary bvor x y sz) ($bv_intblast_and x y sz))
+  (($bv_intblast_apply_binary bvor x y sz)  ($bv_intblast_or x y sz))
+  (($bv_intblast_apply_binary bvxor x y sz) (mod_total (- ($bv_intblast_or x y sz) ($bv_intblast_and x y sz))
                                                        ($arith_eval_int_pow_2 sz)))
   (($bv_intblast_apply_binary bvand x y sz) ($bv_intblast_and x y sz))
   )
@@ -291,19 +304,34 @@
 ; - x Int: The int-blasted first argument.
 ; - y Int: The int-blasted shift amount.
 ; - isLeft Bool: Whether the shift is a left shift.
-; - i Int: The shift amount we are processing.
+; - is (@TList Int): The shift amounts left to process.
 ; - sz Int: The bit-width.
 ; - ac Int: The accumulated return value.
 ; return: the int-blasted term for shifting x by y, given already processed shift amounts ac.
-(program $bv_intblast_shift_rec ((x Int) (y Int) (isLeft Bool) (i Int) (sz Int) (ac Int))
-  :signature (Int Int Bool Int Int Int) Int
+(program $bv_intblast_shift_rec ((x Int) (y Int) (isLeft Bool) (i Int) (is (@TList Int) :list) (sz Int) (ac Int))
+  :signature (Int Int Bool (@TList Int) Int Int) Int
   (
-  (($bv_intblast_shift_rec x y isLeft sz sz ac) ac)
-  (($bv_intblast_shift_rec x y isLeft i sz ac)  (eo::define ((p ($arith_eval_int_pow_2 i)))
-                                                  ($bv_intblast_shift_rec x y isLeft (eo::add i 1) sz
-                                                    (ite (= y i)
-                                                      (eo::ite isLeft (mod_total (* x p) ($arith_eval_int_pow_2 sz)) (div_total x p))
-                                                      ac))))
+  (($bv_intblast_shift_rec x y isLeft (@tlist.nil Int) sz ac) ac)
+  (($bv_intblast_shift_rec x y isLeft (@tlist i is) sz ac)
+    (eo::define ((p ($arith_eval_int_pow_2 i)))
+      ($bv_intblast_shift_rec x y isLeft is sz
+        (ite (= y i)
+          (eo::ite isLeft (mod_total (* x p) ($arith_eval_int_pow_2 sz)) (div_total x p))
+          ac))))
+  )
+)
+
+; program: $bv_intblast_shift
+; args:
+; - x Int: The int-blasted first argument.
+; - y Int: The int-blasted shift amount.
+; - isLeft Bool: Whether the shift is a left shift.
+; - sz Int: The bit-width.
+; return: the int-blasted term for shifting x by y.
+(program $bv_intblast_shift ((x Int) (y Int) (isLeft Bool) (sz Int))
+  :signature (Int Int Bool Int) Int
+  (
+  (($bv_intblast_shift x y isLeft sz) ($bv_intblast_shift_rec x y isLeft ($iota sz) sz 0))
   )
 )
 
@@ -313,7 +341,7 @@
 ; - a2 (BitVec n): The second argument.
 ; return: the int-blasted term for (bvshl a1 a2), assuming --bv-to-int-use-pow2 is not used.
 (define $bv_mk_intblast_step_shl ((n Int :implicit) (a1 (BitVec n)) (a2 (BitVec n)))
-  ($bv_intblast_shift_rec ($bv_mk_intblast_step_term a1) ($bv_mk_intblast_step_term a2) true 0 ($bv_bitwidth (eo::typeof a1)) 0))
+  ($bv_intblast_shift ($bv_mk_intblast_step_term a1) ($bv_mk_intblast_step_term a2) true ($bv_bitwidth (eo::typeof a1))))
 
 ; define: $bv_mk_intblast_step_lshr
 ; args:
@@ -321,7 +349,7 @@
 ; - a2 (BitVec n): The second argument.
 ; return: the int-blasted term for (bvlshr a1 a2), assuming --bv-to-int-use-pow2 is not used.
 (define $bv_mk_intblast_step_lshr ((n Int :implicit) (a1 (BitVec n)) (a2 (BitVec n)))
-  ($bv_intblast_shift_rec ($bv_mk_intblast_step_term a1) ($bv_mk_intblast_step_term a2) false 0 ($bv_bitwidth (eo::typeof a1)) 0))
+  ($bv_intblast_shift ($bv_mk_intblast_step_term a1) ($bv_mk_intblast_step_term a2) false ($bv_bitwidth (eo::typeof a1))))
 
 ; define: $bv_mk_intblast_step_ashr
 ; args:
@@ -334,8 +362,8 @@
   (eo::define ((x ($bv_mk_intblast_step_term a1)))
   (eo::define ((y ($bv_mk_intblast_step_term a2)))
     (ite (< x ($arith_eval_int_pow_2 (eo::add sz -1)))
-      ($bv_intblast_shift_rec x y false 0 sz 0)
-      (- m ($bv_intblast_shift_rec (- m x) y false 0 sz 0))))))))
+      ($bv_intblast_shift x y false sz)
+      (- m ($bv_intblast_shift (- m x) y false sz))))))))
 
 ;;; negation
 
