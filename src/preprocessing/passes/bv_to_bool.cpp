@@ -20,8 +20,10 @@
 
 #include "expr/node.h"
 #include "expr/node_visitor.h"
+#include "options/smt_options.h"
 #include "preprocessing/assertion_pipeline.h"
 #include "preprocessing/preprocessing_pass_context.h"
+#include "proof/proof.h"
 #include "theory/bv/theory_bv_utils.h"
 #include "theory/rewriter.h"
 #include "theory/theory.h"
@@ -39,7 +41,8 @@ BVToBool::BVToBool(PreprocessingPassContext* preprocContext)
       d_boolCache(),
       d_one(bv::utils::mkOne(nodeManager(), 1)),
       d_zero(bv::utils::mkZero(nodeManager(), 1)),
-      d_statistics(statisticsRegistry()) {};
+      d_statistics(statisticsRegistry()),
+      d_proof(options().smt.produceProofs ? new CDProof(d_env) : nullptr) {};
 
 PreprocessingPassResult BVToBool::applyInternal(
     AssertionPipeline* assertionsToPreprocess)
@@ -49,13 +52,18 @@ PreprocessingPassResult BVToBool::applyInternal(
   liftBvToBool(assertionsToPreprocess->ref(), new_assertions);
   for (size_t i = 0, size = assertionsToPreprocess->size(); i < size; ++i)
   {
-    assertionsToPreprocess->replace(
-        i, new_assertions[i], nullptr, TrustId::PREPROCESS_BV_TO_BOOL);
+    // the lifting is proven by BV_TO_BOOL, and the rewriting by the pipeline
+    if (d_proof != nullptr)
+    {
+      Node eq = (*assertionsToPreprocess)[i].eqNode(new_assertions[i]);
+      d_proof->addStep(eq, ProofRule::BV_TO_BOOL, {}, {eq});
+    }
+    assertionsToPreprocess->replace(i, new_assertions[i], d_proof.get());
+    assertionsToPreprocess->ensureRewritten(i);
     if (assertionsToPreprocess->isInConflict())
     {
       return PreprocessingPassResult::CONFLICT;
     }
-    assertionsToPreprocess->ensureRewritten(i);
   }
   return PreprocessingPassResult::NO_CONFLICT;
 }
@@ -283,7 +291,7 @@ void BVToBool::liftBvToBool(const std::vector<Node>& assertions,
   for (unsigned i = 0; i < assertions.size(); ++i)
   {
     Node new_assertion = liftNode(assertions[i]);
-    new_assertions.push_back(rewrite(new_assertion));
+    new_assertions.push_back(new_assertion);
     Trace("bv-to-bool") << "  " << assertions[i] << " => " << new_assertions[i]
                         << "\n";
   }

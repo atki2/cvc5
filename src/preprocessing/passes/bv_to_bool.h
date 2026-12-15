@@ -20,6 +20,9 @@
 #include "util/statistics_stats.h"
 
 namespace cvc5::internal {
+
+class CDProof;
+
 namespace preprocessing {
 namespace passes {
 
@@ -63,6 +66,8 @@ class BVToBool : public PreprocessingPass
   Node d_one;
   Node d_zero;
   Statistics d_statistics;
+  /** The proof of the lifting, if proofs are enabled */
+  std::shared_ptr<CDProof> d_proof;
 };
 
 }  // namespace passes

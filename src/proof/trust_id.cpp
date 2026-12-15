@@ -42,7 +42,6 @@ const char* toString(TrustId id)
     // preprocess passes
     case TrustId::PREPROCESS_BV_GUASS: return "PREPROCESS_BV_GUASS";
     case TrustId::PREPROCESS_BV_GUASS_LEMMA: return "PREPROCESS_BV_GUASS_LEMMA";
-    case TrustId::PREPROCESS_BV_TO_BOOL: return "PREPROCESS_BV_TO_BOOL";
     case TrustId::PREPROCESS_BOOL_TO_BV: return "PREPROCESS_BOOL_TO_BV";
     case TrustId::PREPROCESS_ACKERMANN: return "PREPROCESS_ACKERMANN";
     case TrustId::PREPROCESS_ACKERMANN_LEMMA:
@@ -118,7 +117,10 @@ const char* toString(TrustId id)
       return "MACRO_THEORY_REWRITE_RCONS";
     case TrustId::MACRO_THEORY_REWRITE_RCONS_SIMPLE:
       return "MACRO_THEORY_REWRITE_RCONS_SIMPLE";
-    case TrustId::INT_BLASTER: return "INT_BLASTER";
+    case TrustId::INT_BLASTER_BITWISE_NOT_SUM_MODE_GRANULARITY_ONE:
+      return "INT_BLASTER_BITWISE_NOT_SUM_MODE_GRANULARITY_ONE";
+    case TrustId::INT_BLASTER_SHIFT_WITH_USE_POW2:
+      return "INT_BLASTER_SHIFT_WITH_USE_POW2";
     case TrustId::ALETHE_RULE: return "ALETHE_RULE";
     // unknown sources
     case TrustId::UNKNOWN_PREPROCESS: return "UNKNOWN_PREPROCESS";
