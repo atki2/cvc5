@@ -420,7 +420,7 @@
 (define $bv_mk_intblast_step_sign_extend ((n Int :implicit) (k Int) (a (BitVec n)))
   (eo::define ((sz ($bv_bitwidth (eo::typeof a))))
   (eo::define ((x ($bv_mk_intblast_step_term a)))
-    (eo::ite (eo::eq k 0)
+    (eo::ite (eo::or (eo::eq k 0) (eo::eq sz 0))
       x
       (ite (< x ($arith_eval_int_pow_2 (eo::add sz -1)))
         x
