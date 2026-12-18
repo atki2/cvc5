@@ -122,6 +122,7 @@ const char* toString(TrustId id)
     case TrustId::INT_BLASTER_SHIFT_WITH_USE_POW2:
       return "INT_BLASTER_SHIFT_WITH_USE_POW2";
     case TrustId::INT_BLASTER_UF: return "INT_BLASTER_UF";
+    case TrustId::INT_BLASTER_QUANT: return "INT_BLASTER_QUANT";
     case TrustId::ALETHE_RULE: return "ALETHE_RULE";
     // unknown sources
     case TrustId::UNKNOWN_PREPROCESS: return "UNKNOWN_PREPROCESS";

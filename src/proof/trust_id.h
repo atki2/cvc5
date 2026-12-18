@@ -248,6 +248,8 @@ enum class TrustId : uint32_t
    * function that the int-blaster introduces for an uninterpreted function.
    */
   INT_BLASTER_UF,
+  /** An unproven step from the int-blaster for an atom with a quantifier. */
+  INT_BLASTER_QUANT,
   /**
    * A step in the external Alethe calculus, used as an intermediate step by
    * the Alethe proof post-processor. The arguments of the trust step are

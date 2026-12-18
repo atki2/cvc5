@@ -1469,14 +1469,13 @@ enum ENUM(ProofRule)
    *
    *   \inferrule{-\mid F}{F}
    *
-   * where :math:`F` is an equivalence between an atom over bit-vectors, which
-   * may be a quantified formula, and its integer translation, computed by the
-   * int-blasting preprocessing pass. The Boolean structure above the atom is
-   * translated by congruence instead.
+   * where :math:`F` is an equivalence between an atom over bit-vectors and its
+   * integer translation, computed by the int-blasting preprocessing pass. The
+   * Boolean structure above the atom is translated by congruence instead.
    * This rule is used for bitwise operators only with the options
    * ``--solve-bv-as-int=sum`` and ``--bvand-integer-granularity=1``, and for
    * shift operators only without the option ``--bv-to-int-use-pow2``.
-   * It is not used for atoms with uninterpreted functions.
+   * It is not used for atoms with quantifiers or uninterpreted functions.
    * \endverbatim
    */
   EVALUE(BV_INTBLAST_STEP),

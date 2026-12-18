@@ -176,6 +176,13 @@ void IntBlaster::addAtomStep(Node atom, Node t, TConvProofGenerator& tpg)
                                << ": " << atom << " = " << t << std::endl;
     tpg.addRewriteStep(atom, t, nullptr, true, tid);
   }
+  else if (expr::hasSubtermKinds({Kind::FORALL, Kind::EXISTS}, atom))
+  {
+    TrustId tid = TrustId::INT_BLASTER_QUANT;
+    Trace("int-blaster-proof") << "- atom, proven by trusted step " << tid
+                               << ": " << atom << " = " << t << std::endl;
+    tpg.addRewriteStep(atom, t, nullptr, true, tid);
+  }
   else if (expr::hasSubtermKind(Kind::APPLY_UF, atom))
   {
     TrustId tid = TrustId::INT_BLASTER_UF;

@@ -312,8 +312,9 @@
 ;   the right hand side.
 ; conclusion: The given equality.
 ; note: >
-;   The left hand side is an atom, which may be a quantified formula, since the
-;   Boolean structure above atoms is int-blasted by congruence.
+;   The left hand side is an atom, since the Boolean structure above atoms is
+;   int-blasted by congruence. Atoms with quantifiers or uninterpreted
+;   functions are not supported.
 ;   This rule is used for bitwise operators only with the options
 ;   --solve-bv-as-int=sum and --bvand-integer-granularity=1, and for shift
 ;   operators only without the option --bv-to-int-use-pow2.
