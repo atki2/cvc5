@@ -454,8 +454,7 @@
   (eo::define ((U (eo::typeof t)))
     (eo::ite (eo::eq U Bool)
       ($bv_mk_intblast_step t)
-      (eo::ite ($bv_intblast_is_bv_type U)
-        ($bv_mk_intblast_step_term t)
+      (eo::requires ($bv_intblast_is_bv_type U) false
         ($bv_mk_intblast_step_non_bv t)))))
 
 ; program: $bv_mk_intblast_step_non_bv
