@@ -491,8 +491,7 @@
 ; - a (BitVec n): The bitvector term to int-blast.
 ; return: the int-blasted term for a.
 (program $bv_mk_intblast_step_term ((n Int) (a1 (BitVec n)) (a2 (BitVec n) :list) (u Int) (l Int) (m Int) (a3 (BitVec m) :list)
-                                    (c Bool) (a4 (BitVec n)) (ac (BitVec 1)) (i Int)
-                                    (T Type) (S Type) (g (-> T S)) (t T))
+                                    (c Bool) (a4 (BitVec n)) (ac (BitVec 1)) (i Int))
   :signature ((BitVec n)) Int
   (
   (($bv_mk_intblast_step_term (bvnot a1))         ($bv_mk_intblast_step_bvnot a1))
@@ -514,11 +513,10 @@
   (($bv_mk_intblast_step_term (bvneg a1))         ($bv_mk_intblast_step_bvneg a1))
   (($bv_mk_intblast_step_term (ite c a1 a4))      ($bv_mk_intblast_step_ite c a1 a4))
   (($bv_mk_intblast_step_term (int_to_bv u i))    ($bv_mk_intblast_step_int_to_bv u i))
-  (($bv_mk_intblast_step_term (g t))              ($bv_mk_intblast_step_non_bv (g t)))    ; otherwise an application of a function
   (($bv_mk_intblast_step_term a1)                 (eo::ite (eo::is_bin a1)
                                                     ($bv_mk_intblast_step_const a1)
                                                     (eo::requires (eo::is_var a1) false
-                                                      ($bv_mk_intblast_step_var a1))))    ; otherwise a constant
+                                                      ($bv_mk_intblast_step_var a1))))    ; otherwise a constant or an opaque term
   )
 )
 
