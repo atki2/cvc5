@@ -1590,6 +1590,22 @@ Node SequencesRewriter::rewriteViaMacroStrComponentNctn(const Node& n)
   utils::getConcat(n[1], nc2);
   if (nc2.size() <= 1)
   {
+    // A constant component may itself be the subgoal of a non-containment
+    // proof. Only recurse if stripping endpoints makes progress.
+    if (n[1].isConst() && Word::getLength(n[1]) > 1
+        && n[0].getKind() == Kind::STRING_CONCAT)
+    {
+      std::vector<Node> nb, nrem, ne;
+      Node rem = rewriteViaMacroStrStripEndpoints(n, nb, nrem, ne);
+      if (!rem.isNull() && rem != n)
+      {
+        Node res = d_stringsEntail.checkContains(rem[0], rem[1]);
+        if (!res.isNull() && !res.getConst<bool>())
+        {
+          return res;
+        }
+      }
+    }
     return Node::null();
   }
   for (const Node& c : nc2)
@@ -2099,6 +2115,12 @@ Node SequencesRewriter::rewriteViaOverlap(ProofRewriteRule id, const Node& n)
   {
     return Node::null();
   }
+  // The rules are about concatenations with the given number of components.
+  // Other terms may have the same number of children, e.g. str.replace or
+  // str.substr, but the rules do not hold for them.
+  auto isConcat = [](const Node& t, size_t nchild) {
+    return t.getKind() == Kind::STRING_CONCAT && t.getNumChildren() == nchild;
+  };
   // get the list of overlaps to check, based on the rule, which will be passed
   // to Word::hasOverlap below.
   std::vector<std::tuple<Node, Node, int>> overlap;
@@ -2107,7 +2129,7 @@ Node SequencesRewriter::rewriteViaOverlap(ProofRewriteRule id, const Node& n)
   {
     case ProofRewriteRule::STR_OVERLAP_SPLIT_CTN:
     {
-      if (k != Kind::STRING_CONTAINS || n[0].getNumChildren() != 3)
+      if (k != Kind::STRING_CONTAINS || !isConcat(n[0], 3))
       {
         return Node::null();
       }
@@ -2117,8 +2139,8 @@ Node SequencesRewriter::rewriteViaOverlap(ProofRewriteRule id, const Node& n)
     break;
     case ProofRewriteRule::STR_OVERLAP_ENDPOINTS_CTN:
     {
-      if (k != Kind::STRING_CONTAINS || n[0].getNumChildren() != 3
-          || n[1].getNumChildren() != 3)
+      if (k != Kind::STRING_CONTAINS || !isConcat(n[0], 3)
+          || !isConcat(n[1], 3))
       {
         return Node::null();
       }
@@ -2128,9 +2150,8 @@ Node SequencesRewriter::rewriteViaOverlap(ProofRewriteRule id, const Node& n)
     break;
     case ProofRewriteRule::STR_OVERLAP_ENDPOINTS_INDEXOF:
     {
-      if (k != Kind::STRING_INDEXOF || n[0].getNumChildren() != 2
-          || n[1].getNumChildren() != 2 || !n[2].isConst()
-          || n[2].getConst<Rational>().sgn() != 0)
+      if (k != Kind::STRING_INDEXOF || !isConcat(n[0], 2) || !isConcat(n[1], 2)
+          || !n[2].isConst() || n[2].getConst<Rational>().sgn() != 0)
       {
         return Node::null();
       }
@@ -2139,8 +2160,7 @@ Node SequencesRewriter::rewriteViaOverlap(ProofRewriteRule id, const Node& n)
     break;
     case ProofRewriteRule::STR_OVERLAP_ENDPOINTS_REPLACE:
     {
-      if (k != Kind::STRING_REPLACE || n[0].getNumChildren() != 3
-          || n[1].getNumChildren() != 3)
+      if (k != Kind::STRING_REPLACE || !isConcat(n[0], 3) || !isConcat(n[1], 3))
       {
         return Node::null();
       }
@@ -2346,12 +2366,7 @@ Node SequencesRewriter::rewriteMembership(TNode node)
     if (x.isConst())
     {
       size_t xlen = Word::getLength(x);
-      if (xlen == 0)
-      {
-        // e.g. (str.in.re "" (re.* (str.to.re x))) ----> true
-        return returnRewrite(node, d_true, Rewrite::RE_EMPTY_IN_STR_STAR);
-      }
-      else if (xlen == 1)
+      if (xlen == 1)
       {
         if (r[0].getKind() == Kind::STRING_TO_REGEXP)
         {
@@ -4232,6 +4247,16 @@ Node SequencesRewriter::rewritePrefixSuffix(Node n)
   {
     Node retNode = n[0].eqNode(n[1]);
     return returnRewrite(n, retNode, Rewrite::SUF_PREFIX_TO_EQS);
+  }
+
+  // (str.prefixof "A" (str.replace_all x "A" "c")) ---> false, and similarly
+  // for str.suffixof, if "A" has length one and "c" does not contain "A"
+  if (n[1].getKind() == Kind::STRING_REPLACE_ALL && n[1][1] == n[0]
+      && n[0].isConst() && Word::getLength(n[0]) == 1 && n[1][2].isConst()
+      && Word::find(n[1][2], n[0]) == std::string::npos)
+  {
+    Node ret = nodeManager()->mkConst(false);
+    return returnRewrite(n, ret, Rewrite::SUF_PREFIX_REPL_ALL);
   }
 
   Node val;
