@@ -4,6 +4,7 @@
 (include "../programs/Bitblasting.eo")
 (include "../programs/Nary.eo")
 (include "../programs/IntBlasting.eo")
+(include "../programs/Quantifiers.eo")
 (include "../programs/BvToBool.eo")
 
 ;;;;; ProofRewriteRule::BV_REPEAT_ELIM
@@ -309,7 +310,8 @@
 ; - eq Bool: The equality to prove.
 ; requires: >
 ;   We require that $bv_mk_intblast_step applied to the left hand side returns
-;   the right hand side.
+;   the right hand side, and that the equality has no free variables, since the
+;   bitvector variables that are bound by quantifiers are replaced.
 ; conclusion: The given equality.
 ; note: >
 ;   The left hand side is an atom, which may be a quantified formula, since the
@@ -321,7 +323,7 @@
 ;   appear in ProofRule::BV_INTBLAST_STEP.
 (declare-rule bv_intblast_step ((a Bool) (b Bool))
   :args ((= a b))
-  :requires ((($bv_mk_intblast_step a) b))
+  :requires ((($bv_mk_intblast_step a) b) (($is_closed (= a b)) true))
   :conclusion (= a b)
 )
 

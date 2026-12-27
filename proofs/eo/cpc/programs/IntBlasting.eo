@@ -421,7 +421,7 @@
 (define $bv_mk_intblast_step_sign_extend ((n Int :implicit) (k Int) (a (BitVec n)))
   (eo::define ((sz ($bv_bitwidth (eo::typeof a))))
   (eo::define ((x ($bv_mk_intblast_step_term a)))
-    (eo::ite (eo::eq k 0)
+    (eo::ite (eo::or (eo::eq k 0) (eo::eq sz 0))
       x
       (ite (< x ($arith_eval_int_pow_2 (eo::add sz -1)))
         x
@@ -480,18 +480,6 @@
 
 ;;; terms that are not bitvectors
 
-; define: $bv_mk_intblast_step_arg
-; args:
-; - t T: An argument of an application.
-; return: the int-blasted term for t.
-(define $bv_mk_intblast_step_arg ((T Type :implicit) (t T))
-  (eo::define ((U (eo::typeof t)))
-    (eo::ite (eo::eq U Bool)
-      ($bv_mk_intblast_step t)
-      (eo::ite ($bv_intblast_is_bv_type U)
-        ($bv_mk_intblast_step_term t)
-        ($bv_mk_intblast_step_non_bv t)))))
-
 ; program: $bv_mk_intblast_step_symbol_rec
 ; args:
 ; - x S: A term with no arguments.
@@ -516,6 +504,36 @@
   (eo::define ((T (eo::typeof x)))
     (eo::ite (eo::is_ok T) ($bv_mk_intblast_step_symbol_rec x T) x)))
 
+; program: $bv_intblast_is_uf_app
+; args:
+; - t S: The term to inspect.
+; return: true iff t is an application of a function over bitvectors, i.e. of x if (@bv_to_int_uf x) replaces x.
+(program $bv_intblast_is_uf_app ((T Type) (S Type) (f (-> T S)) (t T) (x S))
+  :signature (S) Bool
+  (
+  (($bv_intblast_is_uf_app (f t)) ($bv_intblast_is_uf_app f))
+  (($bv_intblast_is_uf_app x)     (eo::not (eo::eq ($bv_mk_intblast_step_symbol x) x)))
+  )
+)
+
+; define: $bv_mk_intblast_step_arg
+; args:
+; - f U: The term that is applied to t.
+; - t T: An argument of an application.
+; return: the int-blasted term for t.
+; note: >
+;   The type of an argument may only change if f is a function over bitvectors.
+;   This is unsound for other operators, whose meaning may depend on the type of
+;   their arguments, e.g. seq.nth if the index is out of bounds.
+(define $bv_mk_intblast_step_arg ((U Type :implicit) (T Type :implicit) (f U) (t T))
+  (eo::define ((V (eo::typeof t)))
+  (eo::define ((r (eo::ite (eo::eq V Bool)
+                    ($bv_mk_intblast_step t)
+                    (eo::ite ($bv_intblast_is_bv_type V)
+                      ($bv_mk_intblast_step_term t)
+                      ($bv_mk_intblast_step_non_bv t)))))
+    (eo::requires (eo::or ($bv_intblast_is_uf_app f) (eo::eq (eo::typeof r) V)) true r))))
+
 ; program: $bv_mk_intblast_step_non_bv
 ; args:
 ; - t S: The term to int-blast, which is not a bitvector, e.g. an integer or an atom over integers.
@@ -528,7 +546,7 @@
   (
   (($bv_mk_intblast_step_non_bv (ubv_to_int a)) ($bv_mk_intblast_step_term a))
   (($bv_mk_intblast_step_non_bv (@purify t))    (@purify t))    ; a variable introduced by int-blasting
-  (($bv_mk_intblast_step_non_bv (f t))          (_ ($bv_mk_intblast_step_non_bv f) ($bv_mk_intblast_step_arg t)))
+  (($bv_mk_intblast_step_non_bv (f t))          (_ ($bv_mk_intblast_step_non_bv f) ($bv_mk_intblast_step_arg f t)))
   (($bv_mk_intblast_step_non_bv x)              ($bv_mk_intblast_step_symbol x))    ; otherwise a variable, a constant or an operator
   )
 )
@@ -542,6 +560,41 @@
   (mod_total ($bv_mk_intblast_step_non_bv t) ($arith_eval_int_pow_2 w)))
 
 ;;; quantifiers
+
+; program: $bv_intblast_clashes
+; args:
+; - x (BitVec n): A bitvector variable, which is bound by a quantifier.
+; - t S: The term to inspect.
+; return: >
+;   true iff t contains another variable that is x_int after int-blasting, i.e.
+;   x_int itself or a variable with the name of x and another bit-width.
+(program $bv_intblast_clashes ((T Type) (S Type) (n Int) (x (BitVec n)) (f (-> T S)) (t T) (y S))
+  :signature ((BitVec n) S) Bool
+  (
+  (($bv_intblast_clashes x (f t)) (eo::or ($bv_intblast_clashes x f) ($bv_intblast_clashes x t)))
+  (($bv_intblast_clashes x y)     (eo::ite (eo::is_var y)
+                                    (eo::and
+                                      (eo::not (eo::eq x y))
+                                      (eo::eq ($bv_mk_intblast_step_bound_var x)
+                                        (eo::ite ($bv_intblast_is_bv_type (eo::typeof y)) ($bv_mk_intblast_step_bound_var y) y)))
+                                    false))
+  )
+)
+
+; program: $bv_intblast_forall_clashes
+; args:
+; - xs @List: Variables bound by the quantifier Q.
+; - Q Bool: The quantified formula.
+; return: true iff int-blasting one of the bitvector variables in xs clashes with another variable in Q.
+(program $bv_intblast_forall_clashes ((T Type) (x T) (xs @List :list) (Q Bool))
+  :signature (@List Bool) Bool
+  (
+  (($bv_intblast_forall_clashes @list.nil Q)    false)
+  (($bv_intblast_forall_clashes (@list x xs) Q) (eo::or
+                                                  (eo::ite ($bv_intblast_is_bv_type (eo::typeof x)) ($bv_intblast_clashes x Q) false)
+                                                  ($bv_intblast_forall_clashes xs Q)))
+  )
+)
 
 ; program: $bv_intblast_forall_vars
 ; args:
@@ -581,9 +634,11 @@
 ; return: >
 ;   the int-blasted formula for (forall xs F), whose body assumes the range
 ;   constraints of the int-blasted variables.
+; note: This fails if an int-blasted variable could be captured by another quantifier.
 (define $bv_mk_intblast_step_forall ((xs @List) (F Bool))
-  (forall ($bv_intblast_forall_vars xs)
-    (=> (eo::list_singleton_elim and ($bv_intblast_forall_ranges xs)) ($bv_mk_intblast_step F))))
+  (eo::requires ($bv_intblast_forall_clashes xs (forall xs F)) false
+    (forall ($bv_intblast_forall_vars xs)
+      (=> (eo::list_singleton_elim and ($bv_intblast_forall_ranges xs)) ($bv_mk_intblast_step F)))))
 
 ;;; $bv_mk_intblast_step_term
 
@@ -615,7 +670,9 @@
   (($bv_mk_intblast_step_term (bvneg a1))         ($bv_mk_intblast_step_bvneg a1))
   (($bv_mk_intblast_step_term (ite c a1 a4))      ($bv_mk_intblast_step_ite c a1 a4))
   (($bv_mk_intblast_step_term (int_to_bv u i))    ($bv_mk_intblast_step_int_to_bv u i))
-  (($bv_mk_intblast_step_term (g t))              ($bv_mk_intblast_step_non_bv (g t)))    ; otherwise an application of a function
+  (($bv_mk_intblast_step_term (g t))              (eo::ite ($bv_intblast_is_uf_app g)
+                                                    ($bv_mk_intblast_step_non_bv (g t))
+                                                    ($bv_mk_intblast_step_var (g t))))    ; otherwise assume a variable
   (($bv_mk_intblast_step_term a1)                 (eo::ite (eo::is_bin a1)
                                                     ($bv_mk_intblast_step_const a1)
                                                     (eo::ite (eo::is_var a1)
