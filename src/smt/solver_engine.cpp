@@ -149,11 +149,6 @@ bool SolverEngine::isSmtModeSat() const
   SmtMode mode = getSmtMode();
   return mode == SmtMode::SAT || mode == SmtMode::SAT_UNKNOWN;
 }
-Result SolverEngine::getStatusOfLastCommand() const
-{
-  return d_state->getStatus();
-}
-
 void SolverEngine::finishInit()
 {
   if (d_state->isFullyInited())
@@ -207,23 +202,7 @@ void SolverEngine::finishInit()
   Trace("smt-debug") << "SolverEngine::finishInit" << std::endl;
   d_smtSolver->finishInit();
 
-  // make SMT solver driver based on options
-  if (options().smt.deepRestartMode != options::DeepRestartMode::NONE)
-  {
-    d_smtDriver.reset(new SmtDriverDeepRestarts(
-        *d_env.get(), *d_smtSolver.get(), d_ctxManager.get()));
-  }
-  else
-  {
-    ContextManager* ctx = d_ctxManager.get();
-    // deep restarts not enabled
-    d_smtDriver.reset(
-        new SmtDriverSingleCall(*d_env.get(), *d_smtSolver.get(), ctx));
-  }
-
-  // global push/pop around everything, to ensure proper destruction
-  // of context-dependent data structures
-  d_ctxManager->setup(d_smtDriver.get());
+  initSmtDriver();
 
   // subsolvers
   if (d_env->getOptions().smt.produceAbducts)
@@ -249,6 +228,25 @@ void SolverEngine::finishInit()
   // store that we are finished initializing
   d_state->markFinishInit();
   Trace("smt-debug") << "SolverEngine::finishInit done" << std::endl;
+}
+
+void SolverEngine::initSmtDriver()
+{
+  // Make the SMT solver driver based on options.
+  if (options().smt.deepRestartMode != options::DeepRestartMode::NONE)
+  {
+    d_smtDriver.reset(new SmtDriverDeepRestarts(
+        *d_env.get(), *d_smtSolver.get(), d_ctxManager.get()));
+  }
+  else
+  {
+    d_smtDriver.reset(new SmtDriverSingleCall(
+        *d_env.get(), *d_smtSolver.get(), d_ctxManager.get()));
+  }
+
+  // Global push/pop around everything, to ensure proper destruction of
+  // context-dependent data structures.
+  d_ctxManager->setup(d_smtDriver.get());
 }
 
 void SolverEngine::shutdown()
@@ -992,7 +990,14 @@ void SolverEngine::assertFormulaInternal(const Node& formula)
   // note we could throw a warning here if formula and f are different,
   // but currently don't.
   Node f = eliminateSubtypesForProof(formula);
-  d_smtSolver->getAssertions().assertFormula(f);
+  Assertions& as = d_smtSolver->getAssertions();
+  as.assertFormula(f);
+  if (f != formula)
+  {
+    // remember the formula the user asserted, so that unsat cores and timeout
+    // cores are given in terms of it
+    as.setInputForm(f, formula);
+  }
 }
 
 /*
@@ -1038,6 +1043,12 @@ std::vector<Node> SolverEngine::getSygusAssumptions()
 {
   beginCall();
   return d_sygusSolver->getSygusAssumptions();
+}
+
+std::vector<Node> SolverEngine::getSygusSymbols()
+{
+  beginCall();
+  return d_sygusSolver->getSygusSymbols();
 }
 
 void SolverEngine::assertSygusInvConstraint(Node inv,
@@ -1249,7 +1260,12 @@ Node SolverEngine::getValue(const Node& t, bool fromUser)
   SolverEngine* ssolver = d_state->getStatusSolver();
   if (ssolver != nullptr)
   {
-    return ssolver->getValue(t, fromUser);
+    // The other solver engine was given our preprocessed assertions, from
+    // which the symbols we solved by top-level substitutions were eliminated.
+    // Hence, it may assign arbitrary values to these symbols, and we ask it
+    // for the value of the solved form of t instead.
+    Node ts = d_smtSolver->getPreprocessor()->applySubstitutions(t);
+    return ssolver->getValue(ts, fromUser);
   }
   ensureWellFormedTerm(t, "get value");
   Trace("smt") << "SMT getValue(" << t << ")" << endl;
@@ -1422,17 +1438,6 @@ Node SolverEngine::getValue(const Node& t, bool fromUser)
   return resultNode;
 }
 
-std::vector<Node> SolverEngine::getValues(const std::vector<Node>& exprs,
-                                          bool fromUser)
-{
-  std::vector<Node> result;
-  for (const Node& e : exprs)
-  {
-    result.push_back(getValue(e, fromUser));
-  }
-  return result;
-}
-
 std::vector<Node> SolverEngine::getModelDomainElements(TypeNode tn) const
 {
   Assert(tn.isUninterpretedSort());
@@ -1460,8 +1465,21 @@ std::string SolverEngine::getModel(const std::vector<TypeNode>& declaredSorts,
   SolverEngine* ssolver = d_state->getStatusSolver();
   if (ssolver != nullptr)
   {
-    return ssolver->getModel(declaredSorts, declaredFuns);
+    // As in getValue, the value of each declared symbol is the value of its
+    // solved form in the model of the other solver engine.
+    std::vector<Node> solvedFuns = declaredFuns;
+    d_smtSolver->getPreprocessor()->applySubstitutions(solvedFuns);
+    return ssolver->getModelInternal(declaredSorts, declaredFuns, solvedFuns);
   }
+  return getModelInternal(declaredSorts, declaredFuns, declaredFuns);
+}
+
+std::string SolverEngine::getModelInternal(
+    const std::vector<TypeNode>& declaredSorts,
+    const std::vector<Node>& declaredFuns,
+    const std::vector<Node>& valueTerms)
+{
+  Assert(declaredFuns.size() == valueTerms.size());
   // !!! Note that all methods called here should have a version at the API
   // level. This is to ensure that the information associated with a model is
   // completely accessible by the user. This is currently not rigorously
@@ -1480,14 +1498,19 @@ std::string SolverEngine::getModel(const std::vector<TypeNode>& declaredSorts,
   }
   bool usingModelCores =
       (opts.smt.modelCoresMode != options::ModelCoresMode::NONE);
-  for (const Node& n : declaredFuns)
+  for (size_t i = 0, nfuns = declaredFuns.size(); i < nfuns; i++)
   {
+    const Node& n = declaredFuns[i];
     if (usingModelCores && !tm->isModelCoreSymbol(n))
     {
       // skip if not in model core
       continue;
     }
-    Node value = tm->getValue(n);
+    // As in getValue, we must expand definitions in the solved form of the
+    // term, e.g. so that a division by zero is evaluated via its skolem
+    // function.
+    Node v = d_smtSolver->getPreprocessor()->applySubstitutions(valueTerms[i]);
+    Node value = tm->getValue(d_expDef->expandDefinitions(v));
     m.addDeclarationTerm(n, value);
   }
   // for separation logic
@@ -2201,8 +2224,14 @@ Node SolverEngine::getQuantifierElimination(Node q, bool doFull)
 {
   Assert(d_state->getStatusSolver() == nullptr);
   ResourceLimitedCall call(*this);
-  return d_quantElimSolver->getQuantifierElimination(
+  // The query of quantifier elimination is checked by our SMT solver, as an
+  // assumption. Without incremental solving, it remains asserted, hence this
+  // counts as a query.
+  d_state->notifyGetQuantElim();
+  Node ret = d_quantElimSolver->getQuantifierElimination(
       q, doFull, d_isInternalSubsolver);
+  d_state->notifyGetQuantElimResult();
+  return ret;
 }
 
 Node SolverEngine::getInterpolant(const Node& conj, const TypeNode& grammarType)
@@ -2356,10 +2385,15 @@ void SolverEngine::resetAssertions()
 
   Trace("smt") << "SMT resetAssertions()" << endl;
 
+  // This does not recover from a failure. Check this before the context
+  // manager pops any levels.
+  d_smtSolver->checkUsable();
   d_ctxManager->notifyResetAssertions();
 
-  // reset SmtSolver, which will construct a new prop engine
+  // Reset the SMT solver and driver before pushing the global context again.
   d_smtSolver->resetAssertions();
+  initSmtDriver();
+  d_state->notifyResetAssertions();
 }
 
 void SolverEngine::interrupt()

@@ -107,6 +107,19 @@ class Assertions : protected EnvObj
    * on initializeCheckSat.
    */
   std::vector<Node>& getAssumptions();
+  /**
+   * Record that n is the form in which the formula orig asserted by the user
+   * is stored in the assertion list, i.e. n is the result of converting orig
+   * (e.g. eliminating subtypes for proofs, see
+   * SolverEngine::eliminateSubtypesForProof). The record is user-context
+   * dependent, i.e. it is removed when the assertion is popped.
+   */
+  void setInputForm(const Node& n, const Node& orig);
+  /**
+   * Replace each formula in ns that was recorded via setInputForm in the
+   * current context by the formula asserted by the user.
+   */
+  void convertToInputForms(std::vector<Node>& ns) const;
 
  private:
   /**
@@ -127,7 +140,10 @@ class Assertions : protected EnvObj
    * free variables. By construction, assertions from the smt2 parser are
    * guaranteed not to have free variables. However, other cases such as
    * assertions from the SyGuS parser may have free variables (say if the
-   * input contains an assert or define-fun-rec command).
+   * input contains an assert or define-fun-rec command). If maybeHasFv is
+   * true, we throw a ModalException if n has free variables after expanding
+   * the definitions it uses, unless n is a function definition that is
+   * processed as a substitution.
    */
   void addFormula(TNode n, bool isFunDef, bool maybeHasFv);
   /**
@@ -151,6 +167,11 @@ class Assertions : protected EnvObj
   std::shared_ptr<LazyCDProof> d_defFunRewPf;
   /** Maps definitions to their quantified formula, if they have one */
   context::CDHashMap<Node, Node> d_defQuant;
+  /**
+   * Maps formulas in the assertion list to the formula asserted by the user,
+   * for those that were converted before being added, see setInputForm.
+   */
+  context::CDHashMap<Node, Node> d_inputForm;
 };
 
 }  // namespace smt
