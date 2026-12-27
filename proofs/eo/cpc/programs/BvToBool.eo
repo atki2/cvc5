@@ -1,0 +1,98 @@
+(include "../theories/BitVectors.eo")
+
+; forward declarations, since the programs below are mutually recursive
+(program $bv_to_bool_lift ((S Type) (t S))
+  :signature (S) S)
+(program $bv_to_bool_term ((a (BitVec 1)))
+  :signature ((BitVec 1)) Bool)
+
+; program: $bv_to_bool_is_extract
+; args:
+; - t T: The term to inspect.
+; return: true iff t is an application of extract.
+(program $bv_to_bool_is_extract ((n Int) (u Int) (l Int) (a (BitVec n)) (T Type) (t T))
+  :signature (T) Bool
+  (
+  (($bv_to_bool_is_extract (extract u l a)) true)
+  (($bv_to_bool_is_extract t)               false)
+  )
+)
+
+; define: $bv_to_bool_is_atom
+; args:
+; - x T: The left hand side of an equality.
+; - y T: The right hand side of the equality.
+; return: >
+;   true iff (= x y) is lifted to an equality between Booleans, that is, x and
+;   y are bitvectors of size 1 that are not applications of extract.
+(define $bv_to_bool_is_atom ((T Type :implicit) (x T) (y T))
+  (eo::and (eo::eq (eo::typeof x) (BitVec 1))
+    (eo::and (eo::not ($bv_to_bool_is_extract x)) (eo::not ($bv_to_bool_is_extract y)))))
+
+; program: $bv_to_bool_nary
+; args:
+; - bf (-> (BitVec n) (BitVec n) (BitVec n)): The bitwise operator, bvand or bvor.
+; - f (-> Bool Bool Bool): The Boolean operator, and or or.
+; - a (BitVec n): The remaining arguments of bf.
+; return: the application of f to the lifted arguments in a.
+(program $bv_to_bool_nary ((n Int) (bf (-> (BitVec n) (BitVec n) (BitVec n))) (f (-> Bool Bool Bool))
+                           (a1 (BitVec n)) (a2 (BitVec n) :list))
+  :signature ((-> (BitVec n) (BitVec n) (BitVec n)) (-> Bool Bool Bool) (BitVec n)) Bool
+  (
+  (($bv_to_bool_nary bf f (bf a1 a2)) (eo::cons f ($bv_to_bool_term a1) ($bv_to_bool_nary bf f a2)))
+  (($bv_to_bool_nary bf f a2)         (eo::requires a2 (eo::nil bf (eo::typeof a2)) (eo::nil f Bool)))
+  )
+)
+
+; program: $bv_to_bool_xor
+; args:
+; - a (BitVec 1): The remaining arguments of bvxor.
+; - ac Bool: The accumulated return value.
+; return: the xor of ac and the lifted arguments in a, nested to the left.
+(program $bv_to_bool_xor ((a1 (BitVec 1)) (a2 (BitVec 1) :list) (ac Bool))
+  :signature ((BitVec 1) Bool) Bool
+  (
+  (($bv_to_bool_xor (bvxor a1 a2) ac) ($bv_to_bool_xor a2 (xor ac ($bv_to_bool_term a1))))
+  (($bv_to_bool_xor a2 ac)            (eo::requires a2 (eo::nil bvxor (eo::typeof a2)) ac))
+  )
+)
+
+; program: $bv_to_bool_term
+; args:
+; - a (BitVec 1): The bitvector term of size 1 to lift.
+; return: the Boolean term for a, which holds iff a is #b1.
+(program $bv_to_bool_term ((n Int) (a1 (BitVec 1)) (a2 (BitVec 1) :list) (a3 (BitVec 1)) (c Bool)
+                           (x (BitVec n)) (y (BitVec n)))
+  :signature ((BitVec 1)) Bool
+  (
+  (($bv_to_bool_term #b1)           true)
+  (($bv_to_bool_term #b0)           false)
+  (($bv_to_bool_term (ite c a1 a3)) (ite ($bv_to_bool_lift c) ($bv_to_bool_term a1) ($bv_to_bool_term a3)))
+  (($bv_to_bool_term (bvnot a1))    (not ($bv_to_bool_term a1)))
+  (($bv_to_bool_term (bvand a1 a2)) (eo::cons and ($bv_to_bool_term a1) ($bv_to_bool_nary bvand and a2)))
+  (($bv_to_bool_term (bvor a1 a2))  (eo::cons or ($bv_to_bool_term a1) ($bv_to_bool_nary bvor or a2)))
+  (($bv_to_bool_term (bvxor a1 a2)) ($bv_to_bool_xor a2 ($bv_to_bool_term a1)))
+  (($bv_to_bool_term (bvcomp x y))  (= x y))
+  (($bv_to_bool_term a1)            (= a1 #b1))    ; otherwise not lifted
+  )
+)
+
+; program: $bv_to_bool_lift
+; args:
+; - t S: The term to lift.
+; return: >
+;   t, where each equality between bitvectors of size 1 that are not
+;   applications of extract is lifted to an equality between Booleans.
+; note: >
+;   The pattern (f t) matches any application, e.g. it matches (+ t1 t2) for f
+;   being (+ t1) and t being t2.
+(program $bv_to_bool_lift ((T Type) (S Type) (U Type) (f (-> T S)) (t T) (x U) (y U) (s S))
+  :signature (S) S
+  (
+  (($bv_to_bool_lift (= x y)) (eo::ite ($bv_to_bool_is_atom x y)
+                                (= ($bv_to_bool_term x) ($bv_to_bool_term y))
+                                (= ($bv_to_bool_lift x) ($bv_to_bool_lift y))))
+  (($bv_to_bool_lift (f t))   (_ ($bv_to_bool_lift f) ($bv_to_bool_lift t)))
+  (($bv_to_bool_lift s)       s)
+  )
+)
