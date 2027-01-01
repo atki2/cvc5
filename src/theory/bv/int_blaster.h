@@ -26,8 +26,6 @@
 
 namespace cvc5::internal {
 
-class TConvProofGenerator;
-
 /*
 ** Converts bit-vector formulas to integer formulas.
 ** The conversion is implemented using a translation function Tr,
@@ -155,7 +153,11 @@ class IntBlaster : protected EnvObj, public ProofGenerator
   /**
    * Get proof for fact, where fact may correspond to:
    * (1) An equality of the form (= n n') where n was rewritten to n' in the
-   * method trustedIntBlast, proven by the steps of addTranslationSteps.
+   * method trustedIntBlast, proven by ProofRule::BV_INTBLAST_STEP, or by a
+   * trusted step if n has:
+   * - bitwise operators, unless we are using the sum mode with granularity one,
+   * - shift operators, if we are using the pow2 operator,
+   * - quantifiers or uninterpreted functions.
    * (2) The range constraint of a bit-vector variable or of a function
    * application, added in addRangeConstraint, proven by
    * ProofRule::UBV_TO_INT_RANGE for a bit-vector variable and by a trusted
@@ -386,24 +388,6 @@ class IntBlaster : protected EnvObj, public ProofGenerator
   Node translateNoChildren(Node original,
                            std::vector<TrustNode>& lemmas,
                            std::map<Node, Node>& skolems);
-
-  /**
-   * Adds to tpg the rewrite steps justifying the translation of n computed
-   * by trustedIntBlast. The translation of the Boolean connectives of n is
-   * justified by congruence, and the translation of each atom below them,
-   * including the conditions of its bit-vector terms and the body of a
-   * quantified formula, by the step added in addAtomStep.
-   */
-  void addTranslationSteps(Node n, TConvProofGenerator& tpg);
-
-  /**
-   * Adds to tpg the rewrite step justifying the translation of atom to t,
-   * which is a step of ProofRule::BV_INTBLAST_STEP, or a trusted step for:
-   * (1) bitwise operators, unless we are using the sum mode with granularity
-   * one.
-   * (2) shift operators, if we are using the pow2 operator.
-   */
-  void addAtomStep(Node atom, Node t, TConvProofGenerator& tpg);
 
   /** Caches for the different functions */
   CDNodeMap d_binarizeCache;

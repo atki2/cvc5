@@ -23,7 +23,6 @@
 #include "expr/node_traversal.h"
 #include "expr/skolem_manager.h"
 #include "options/uf_options.h"
-#include "proof/conv_proof_generator.h"
 #include "proof/proof.h"
 #include "smt/logic_exception.h"
 #include "theory/arith/arith_utilities.h"
@@ -78,14 +77,41 @@ std::shared_ptr<ProofNode> IntBlaster::getProofFor(Node fact)
   {
     case FactKind::BV_TO_INT_EQUALITY:
     {
-      // proven atom by atom
-      TConvProofGenerator tpg(d_env,
-                              nullptr,
-                              TConvPolicy::ONCE,
-                              TConvCachePolicy::NEVER,
-                              "IntBlaster::tpg");
-      addTranslationSteps(fact[0], tpg);
-      return tpg.getProofFor(fact);
+      // a single step for the whole formula, unless it has a term that the
+      // rule does not support
+      if ((d_mode != options::SolveBVAsIntMode::SUM || d_granularity != 1)
+          && expr::hasSubtermKinds(
+              {Kind::BITVECTOR_AND, Kind::BITVECTOR_OR, Kind::BITVECTOR_XOR},
+              fact[0]))
+      {
+        cdp.addTrustedStep(
+            fact,
+            TrustId::INT_BLASTER_BITWISE_NOT_SUM_MODE_GRANULARITY_ONE,
+            {},
+            {});
+      }
+      else if (options().smt.bvToIntUsePow2
+               && expr::hasSubtermKinds({Kind::BITVECTOR_SHL,
+                                         Kind::BITVECTOR_LSHR,
+                                         Kind::BITVECTOR_ASHR},
+                                        fact[0]))
+      {
+        cdp.addTrustedStep(
+            fact, TrustId::INT_BLASTER_SHIFT_WITH_USE_POW2, {}, {});
+      }
+      else if (expr::hasSubtermKinds({Kind::FORALL, Kind::EXISTS}, fact[0]))
+      {
+        cdp.addTrustedStep(fact, TrustId::INT_BLASTER_QUANT, {}, {});
+      }
+      else if (expr::hasSubtermKind(Kind::APPLY_UF, fact[0]))
+      {
+        cdp.addTrustedStep(fact, TrustId::INT_BLASTER_UF, {}, {});
+      }
+      else
+      {
+        cdp.addStep(fact, ProofRule::BV_INTBLAST_STEP, {}, {fact});
+      }
+      break;
     }
     case FactKind::VARIABLE_RANGE:
     {
@@ -117,87 +143,6 @@ std::shared_ptr<ProofNode> IntBlaster::getProofFor(Node fact)
 }
 
 std::string IntBlaster::identify() const { return "IntBlaster"; }
-
-void IntBlaster::addTranslationSteps(Node n, TConvProofGenerator& tpg)
-{
-  Trace("int-blaster-proof") << "add proof steps for: " << n << std::endl;
-  std::unordered_set<Node> visited;
-  std::vector<Node> toVisit{n};
-  while (!toVisit.empty())
-  {
-    Node cur = toVisit.back();
-    toVisit.pop_back();
-    if (!visited.insert(cur).second)
-    {
-      continue;
-    }
-    Assert(cur.getType().isBoolean());
-    if (expr::isBooleanConnective(cur))
-    {
-      // Boolean connectives are translated to themselves applied to the
-      // translation of their children, which is proven by congruence.
-      Trace("int-blaster-proof")
-          << "- connective, proven by congruence: " << cur << std::endl;
-      toVisit.insert(toVisit.end(), cur.begin(), cur.end());
-      continue;
-    }
-    CDNodeMap::const_iterator it = d_intblastCache.find(cur);
-    Assert(it != d_intblastCache.end());
-    Node t = (*it).second;
-    if (t == cur)
-    {
-      Trace("int-blaster-proof")
-          << "- unchanged, no step needed: " << cur << std::endl;
-      continue;
-    }
-    addAtomStep(cur, t, tpg);
-  }
-}
-
-void IntBlaster::addAtomStep(Node atom, Node t, TConvProofGenerator& tpg)
-{
-  if ((d_mode != options::SolveBVAsIntMode::SUM || d_granularity != 1)
-      && expr::hasSubtermKinds(
-          {Kind::BITVECTOR_AND, Kind::BITVECTOR_OR, Kind::BITVECTOR_XOR}, atom))
-  {
-    TrustId tid = TrustId::INT_BLASTER_BITWISE_NOT_SUM_MODE_GRANULARITY_ONE;
-    Trace("int-blaster-proof") << "- atom, proven by trusted step " << tid
-                               << ": " << atom << " = " << t << std::endl;
-    tpg.addRewriteStep(atom, t, nullptr, true, tid);
-  }
-  else if (options().smt.bvToIntUsePow2
-           && expr::hasSubtermKinds({Kind::BITVECTOR_SHL,
-                                     Kind::BITVECTOR_LSHR,
-                                     Kind::BITVECTOR_ASHR},
-                                    atom))
-  {
-    TrustId tid = TrustId::INT_BLASTER_SHIFT_WITH_USE_POW2;
-    Trace("int-blaster-proof") << "- atom, proven by trusted step " << tid
-                               << ": " << atom << " = " << t << std::endl;
-    tpg.addRewriteStep(atom, t, nullptr, true, tid);
-  }
-  else if (expr::hasSubtermKinds({Kind::FORALL, Kind::EXISTS}, atom))
-  {
-    TrustId tid = TrustId::INT_BLASTER_QUANT;
-    Trace("int-blaster-proof") << "- atom, proven by trusted step " << tid
-                               << ": " << atom << " = " << t << std::endl;
-    tpg.addRewriteStep(atom, t, nullptr, true, tid);
-  }
-  else if (expr::hasSubtermKind(Kind::APPLY_UF, atom))
-  {
-    TrustId tid = TrustId::INT_BLASTER_UF;
-    Trace("int-blaster-proof") << "- atom, proven by trusted step " << tid
-                               << ": " << atom << " = " << t << std::endl;
-    tpg.addRewriteStep(atom, t, nullptr, true, tid);
-  }
-  else
-  {
-    Trace("int-blaster-proof") << "- atom, proven by BV_INTBLAST_STEP: " << atom
-                               << " = " << t << std::endl;
-    tpg.addRewriteStep(
-        atom, t, ProofRule::BV_INTBLAST_STEP, {}, {atom.eqNode(t)}, true);
-  }
-}
 
 void IntBlaster::addRangeConstraint(Node node,
                                     uint32_t size,

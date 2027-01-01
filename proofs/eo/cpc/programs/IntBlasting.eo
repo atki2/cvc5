@@ -464,7 +464,7 @@
 ; note: >
 ;   The pattern (f t) matches any application, e.g. it matches (+ t1 t2) for f
 ;   being (+ t1) and t being t2.
-;   Functions over bitvectors are not supported, since atoms with them are
+;   Functions over bitvectors are not supported, since formulas with them are
 ;   int-blasted by a trusted step.
 (program $bv_mk_intblast_step_non_bv ((T Type) (S Type) (n Int) (a (BitVec n)) (f (-> T S)) (t T) (x S))
   :signature (S) S
@@ -525,9 +525,8 @@
 ; program: $bv_mk_intblast_step
 ; args:
 ; - a Bool: >
-;   The formula to int-blast. In an assertion it is an atom, since the Boolean
-;   connectives above atoms are int-blasted by congruence. Inside an atom, the
-;   Boolean connectives are int-blasted like other operators.
+;   The formula to int-blast. Its Boolean connectives are int-blasted like other
+;   operators, by $bv_mk_intblast_step_non_bv.
 ; return: the int-blasted term for a.
 ; note: Quantifiers are not supported, so bitvector variables are not either.
 (program $bv_mk_intblast_step ((n Int) (a1 (BitVec n)) (a2 (BitVec n)) (f Bool))
